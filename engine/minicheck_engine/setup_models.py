@@ -102,6 +102,31 @@ def _probe(tok, net, kind: str):
         return net(**enc).logits.clone()
 
 
+def _check_saved_weights(net, staging: str, name: str) -> None:
+    """Every weight in the safetensors copy must be bit-identical to the loaded original.
+
+    Weights missing from the copy must be tied to one that is in it (T5 stores the shared
+    embedding once instead of three times)."""
+    import glob
+
+    import torch
+    from safetensors import safe_open
+
+    state = net.state_dict()
+    saved = {}
+    for fn in sorted(glob.glob(os.path.join(staging, "*.safetensors"))):
+        with safe_open(fn, framework="pt", device="cpu") as f:
+            for key in f.keys():
+                if key not in state:
+                    raise MiniCheckError(f"converted model {name} has an unknown weight {key}; nothing was installed")
+                if not torch.equal(f.get_tensor(key), state[key]):
+                    raise MiniCheckError(f"converted model {name}: weight {key} differs from the original; nothing was installed")
+                saved[state[key].data_ptr()] = key
+    for key, tensor in state.items():
+        if key not in saved.values() and tensor.data_ptr() not in saved:
+            raise MiniCheckError(f"converted model {name} is missing the weight {key}; nothing was installed")
+
+
 def _download_llm(spec: dict, target: str, attempts: int = 5) -> None:
     import time
 
@@ -251,6 +276,7 @@ def install_model(root: str, name: str, keep_download: bool = False) -> None:
     tok, net = _load(download, spec["kind"])
     before = _probe(tok, net, spec["kind"])
     net.save_pretrained(staging, safe_serialization=True)
+    _check_saved_weights(net, staging, name)
     del net, tok
     gc.collect()
     for fname in os.listdir(download):
@@ -263,7 +289,12 @@ def install_model(root: str, name: str, keep_download: bool = False) -> None:
     after = _probe(tok, net, spec["kind"])
     del net, tok
     gc.collect()
-    if before.shape != after.shape or not bool((before == after).all()):
+    import torch
+
+    # The weights were already compared bit for bit. The output itself can still differ in the
+    # last float32 bits (about 1e-7 relative): the CPU math kernels round differently depending on
+    # where in memory the same weights lie (memory-mapped safetensors vs. a loaded .bin).
+    if before.shape != after.shape or not torch.allclose(before, after, rtol=1e-5, atol=1e-5):
         raise MiniCheckError(
             f"converted model {name} does not match the original "
             f"(max difference {float((before - after).abs().max())}); nothing was installed"

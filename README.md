@@ -50,7 +50,7 @@ Without `model`, Python, R and the command line use `flan-t5-large` if it is ins
 | `bespoke-7b-8bit` | 8.2 GB | about a third slower than `bespoke-7b` | CC BY-NC 4.0, non-commercial only | the 7B model when disk space is tight |
 | `deberta-v3-large`, `roberta-large` | 1.8 / 1.5 GB | faster than `flan-t5-large` | MIT | lots of text, when speed matters more than accuracy |
 
-**`flan-t5-large`** is the default because it is small, installs in minutes and runs well on any Apple Silicon Mac. It is the most accurate of the three small MiniCheck models. On `cpu` it gives exactly the numbers of the official MiniCheck code. Long texts are cut into chunks of about 500 words, and the best-matching chunk decides.
+**`flan-t5-large`** is the default because it is small, installs in minutes and runs well on any Apple Silicon Mac. It is the most accurate of the three small MiniCheck models. On `cpu` its numbers agree with those of the official MiniCheck code to within 0.000001: only the last digits of the 32-bit arithmetic can differ. Long texts are cut into chunks of about 500 words, and the best-matching chunk decides.
 Its scores are not the paper's. On 100 New York Times articles from the paper's data, it made the same supported / not supported call as the paper's scores for 87% of the article–narrative pairs. It flagged a narrative more often than the paper's model, sometimes in articles that don't contain it.
 
 **`bespoke-7b`** is Bespoke-MiniCheck-7B (Bespoke Labs), the most accurate MiniCheck model and the one behind the paper's results. It reads up to about 32,000 tokens at once, so an article is scored as a whole. We checked it against the original scores:
@@ -172,7 +172,7 @@ Python, R and the command line all take these two options:
 | option | values |
 |---|---|
 | `model` | `flan-t5-large`, `bespoke-7b`, `bespoke-7b-8bit`, `deberta-v3-large`, `roberta-large`; see [Which model?](#which-model). Default: `flan-t5-large` if it is installed, otherwise the installed model. |
-| `device` | `auto` (default: `mps` for the 7B models, `cpu` for the others), `cpu` or `mps` (the Mac's GPU). For the small models, `cpu` matches the official MiniCheck code exactly and `mps` is 2 to 3 times faster, with results that differ by about 0.000001. The 7B models are very slow on `cpu`. |
+| `device` | `auto` (default: `mps` for the 7B models, `cpu` for the others), `cpu` or `mps` (the Mac's GPU). For the small models, `cpu` agrees with the official MiniCheck code to within 0.000001, and `mps` is 2 to 3 times faster, with results that differ by about 0.000001. The 7B models are very slow on `cpu`. |
 
 For example `mc.score(claims, texts, model="bespoke-7b")` in Python, `minicheck_score(claims, texts, model = "bespoke-7b")` in R, or `bin/minicheck score --model bespoke-7b ...`.
 With the 7B models, pass all claims and texts in one call: texts that are scored against several claims are then read only once.
@@ -228,7 +228,7 @@ Please also cite MiniCheck, which this tool runs:
 ## Credits and licenses
 
 The code in this repository is under the Apache License 2.0 (`LICENSE`).
-The scoring code in `engine/` is adapted from the official MiniCheck code (github.com/Liyan06/MiniCheck, commit b58b9fa), also Apache License 2.0; see `licenses/`. It gives identical results.
+The scoring code in `engine/` is adapted from the official MiniCheck code (github.com/Liyan06/MiniCheck, commit b58b9fa), also Apache License 2.0; see `licenses/`. It gives the same results, up to differences below 0.000001.
 The small models' weights (`lytang/MiniCheck-*` on Hugging Face) are MIT-licensed. Bespoke-MiniCheck-7B (`bespokelabs/Bespoke-MiniCheck-7B`) is under CC BY-NC 4.0, which allows only non-commercial use; for commercial licensing, Bespoke Labs asks to be contacted. The 7B code in `engine/minicheck_engine/bespoke.py` is our own implementation of the model, written to give the same scores as the official MiniCheck code with vLLM; it does not run the model repository's code.
 No model weights are part of this repository: the installer downloads them at fixed revisions.
 The paper in `paper/` is © the authors and is not covered by the code license.

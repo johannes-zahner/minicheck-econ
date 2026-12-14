@@ -74,7 +74,7 @@ minicheck_score <- function(claim, text, model = NULL, device = "auto",
   )
   args <- c("score", "--input", input, "--output", output, "--probabilities-only",
             if (!is.null(model)) c("--model", model), "--device", device)
-  status <- system2(shQuote(bin), shQuote(args), stdout = "", stderr = if (quiet) FALSE else "")
+  status <- system2(bin, shQuote(args), stdout = "", stderr = if (quiet) FALSE else "")
   if (!identical(as.integer(status), 0L) || !file.exists(output)) {
     stop("MiniCheck failed (exit code ", status, "); see the message above.", call. = FALSE)
   }
